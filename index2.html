@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Encuesta: comida con amigos (Compartida)</title>
+
+  <!-- Tailwind CSS desde CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    .glass { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    .no-tap-highlight { -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+
+    /* Fondo doodle */
+    .bg-doodles {
+      position: fixed; inset: 0; z-index: 0;
+      pointer-events: none; opacity: .11;
+      filter: saturate(1.1);
+    }
+
+    /* Scroll bonito */
+    .nice-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, .25); border-radius: 999px; }
+    .nice-scroll::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100 no-tap-highlight">
+
+  <!-- Fondo con doodles de alimentos (SVG) -->
+  <div class="bg-doodles">
+    <svg width="100%" height="100%" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <pattern id="foodPattern" width="260" height="220" patternUnits="userSpaceOnUse">
+          <!-- Donut -->
+          <g transform="translate(40,40)" fill="none" stroke="rgba(226,232,240,.9)" stroke-width="2">
+            <circle cx="40" cy="40" r="30"></circle>
+            <circle cx="40" cy="40" r="10"></circle>
+            <path d="M25 25l6 6M55 25l-6 6M25 55l6-6M55 55l-6-6"></path>
+          </g>
+          <!-- Pizza slice -->
+          <g transform="translate(150,30)" fill="none" stroke="rgba(199,210,254,.9)" stroke-width="2">
+            <path d="M20 10L75 65L10 80Z"></path>
+            <path d="M25 20C35 40,45 55,60 70" opacity=".9"></path>
+            <circle cx="32" cy="38" r="4"></circle>
+            <circle cx="50" cy="52" r="4"></circle>
+          </g>
+          <!-- Apple -->
+          <g transform="translate(55,135)" fill="none" stroke="rgba(167,243,208,.9)" stroke-width="2">
+            <path d="M40 20c8-10 18-8 20-2"></path>
+            <path d="M50 20c10 0 18 10 18 24 0 22-12 38-28 38S12 66 12 44c0-14 8-24 18-24 4 0 8 2 10 4 2-2 6-4 10-4z"></path>
+          </g>
+          <!-- Burger -->
+          <g transform="translate(165,130)" fill="none" stroke="rgba(251,191,36,.9)" stroke-width="2">
+            <path d="M10 45c5-25 70-25 75 0"></path>
+            <path d="M12 50h72"></path>
+            <path d="M14 60h68"></path>
+            <path d="M16 70h64"></path>
+            <circle cx="28" cy="40" r="2"></circle>
+            <circle cx="40" cy="38" r="2"></circle>
+            <circle cx="52" cy="40" r="2"></circle>
+          </g>
+        </pattern>
+
+        <linearGradient id="fade" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="rgba(99,102,241,.35)"/>
+          <stop offset="1" stop-color="rgba(16,185,129,.25)"/>
+        </linearGradient>
+      </defs>
+
+      <rect x="0" y="0" width="1200" height="800" fill="url(#foodPattern)"></rect>
+      <rect x="0" y="0" width="1200" height="800" fill="url(#fade)" opacity=".18"></rect>
+    </svg>
+  </div>
+
+  <div class="relative z-10">
+    <header class="px-4 pt-10 pb-6">
+      <div class="mx-auto max-w-6xl">
+        <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 class="text-2xl md:text-4xl font-bold tracking-tight">
+              🍽️ Encuesta para escoger fecha (Compartida)
+            </h1>
+            <p class="text-slate-300 mt-2 max-w-2xl">
+              Marca tus <b>jueves y viernes</b> disponibles desde hoy hasta el <b>31 de agosto</b>.
+              Puedes seleccionar <b>varias</b> opciones. Los resultados se sincronizan en <b>tiempo real</b>.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnShare"
+              class="rounded-2xl px-4 py-2 bg-emerald-600/80 hover:bg-emerald-600 transition border border-emerald-400/30 shadow-sm">
+              Copiar enlace para WhatsApp
+            </button>
+            <button id="btnExport"
+              class="rounded-2xl px-4 py-2 bg-slate-800/60 hover:bg-slate-800 transition border border-slate-700 shadow-sm">
+              Exportar resultados
+            </button>
+            <button id="btnResetMine"
+              class="rounded-2xl px-4 py-2 bg-rose-600/80 hover:bg-rose-600 transition border border-rose-400/30 shadow-sm">
+              Borrar mi voto
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="rounded-3xl p-4 border border-slate-700/60 bg-slate-900/40 glass shadow">
+            <div class="text-sm text-slate-300">Participantes (han votado)</div>
+            <div id="statVoters" class="text-3xl font-semibold mt-1">0</div>
+            <div class="text-xs text-slate-400 mt-2">Cuenta votos únicos guardados en la nube.</div>
+          </div>
+
+          <div class="rounded-3xl p-4 border border-slate-700/60 bg-slate-900/40 glass shadow">
+            <div class="text-sm text-slate-300">Fechas activas</div>
+            <div id="statOptions" class="text-3xl font-semibold mt-1">0</div>
+            <div class="text-xs text-slate-400 mt-2">Jueves y viernes desde hoy → 31/08.</div>
+          </div>
+
+          <div class="rounded-3xl p-4 border border-slate-700/60 bg-slate-900/40 glass shadow">
+            <div class="text-sm text-slate-300">Encuesta (ID)</div>
+            <div id="statPoll" class="text-xl font-semibold mt-2 break-all">—</div>
+            <div class="text-xs text-slate-400 mt-2">Se incluye en el enlace compartido.</div>
+          </div>
+
+          <div class="rounded-3xl p-4 border border-slate-700/60 bg-slate-900/40 glass shadow">
+            <div class="text-sm text-slate-300">Última actualización</div>
+            <div id="statUpdated" class="text-3xl font-semibold mt-1">—</div>
+            <div class="text-xs text-slate-400 mt-2">Se actualiza automáticamente.</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="px-4 pb-12">
+      <div class="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Panel: Votar -->
+        <section class="rounded-3xl border border-slate-700/60 bg-slate-900/40 glass shadow overflow-hidden">
+          <div class="p-5 border-b border-slate-700/50">
+            <h2 class="text-xl font-semibold">🗳️ Votar</h2>
+            <p class="text-slate-300 text-sm mt-1">
+              Escribe tu nombre y selecciona en el calendario solo los <b>jueves</b> y <b>viernes</b>.
+            </p>
+          </div>
+
+          <div class="p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+              <div class="md:col-span-2">
+                <label class="block text-sm text-slate-300 mb-1" for="nameInput">Tu nombre</label>
+                <input id="nameInput" type="text" placeholder="Ej: Rut"
+                  class="w-full rounded-2xl px-4 py-3 bg-slate-950/40 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400/60"
+                  autocomplete="name" />
+                <div class="text-xs text-slate-400 mt-2">
+                  Si ya votaste con ese nombre, al enviar se actualizará tu voto (y se cargará tu selección).
+                </div>
+              </div>
+
+              <div>
+                <button id="btnSubmit"
+                  class="w-full rounded-2xl px-4 py-3 bg-indigo-500 hover:bg-indigo-400 transition font-semibold shadow">
+                  Enviar voto
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col md:flex-row md:items-center gap-3">
+              <div class="flex-1">
+                <div class="text-sm text-slate-300 mb-1">Acciones rápidas</div>
+                <div class="text-xs text-slate-400">Marcar/limpiar únicamente fechas activas (J/V).</div>
+              </div>
+
+              <div class="flex gap-2">
+                <button id="btnSelectAll"
+                  class="rounded-2xl px-4 py-3 bg-slate-800/60 hover:bg-slate-800 transition border border-slate-700">
+                  Marcar todo
+                </button>
+                <button id="btnClear"
+                  class="rounded-2xl px-4 py-3 bg-slate-800/60 hover:bg-slate-800 transition border border-slate-700">
+                  Limpiar
+                </button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-700/60 bg-slate-950/30 overflow-hidden">
+              <div class="px-4 py-3 flex items-center justify-between border-b border-slate-700/50">
+                <div class="text-sm text-slate-300">Calendario (jueves y viernes activados)</div>
+                <div class="text-xs text-slate-400">Seleccionadas: <span id="selectedCount">0</span></div>
+              </div>
+
+              <div id="calendarWrap" class="max-h-[520px] overflow-auto p-4 nice-scroll">
+                <!-- Se genera por JS -->
+              </div>
+            </div>
+
+            <div id="toast" class="hidden rounded-2xl px-4 py-3 border border-slate-700 bg-slate-900/60 text-sm"></div>
+
+            <div class="text-xs text-slate-400 leading-relaxed">
+              ✅ Esta versión es compartida: todos verán los votos en vivo desde el enlace (requiere estar publicada en HTTPS).
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel: Resultados -->
+        <section class="rounded-3xl border border-slate-700/60 bg-slate-900/40 glass shadow overflow-hidden">
+          <div class="p-5 border-b border-slate-700/50">
+            <h2 class="text-xl font-semibold">📊 Resultados en vivo</h2>
+            <p class="text-slate-300 text-sm mt-1">
+              Gráfica + recuento detallado (sincronización en tiempo real).
+            </p>
+          </div>
+
+          <div class="p-5 space-y-5">
+            <!-- Gráfica -->
+            <div class="rounded-2xl border border-slate-700/60 bg-slate-950/30 p-4">
+              <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="text-sm text-slate-300">Gráfica de votos por fecha</div>
+
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-slate-300">Orden</span>
+                  <select id="sortSelect"
+                    class="rounded-2xl px-3 py-2 bg-slate-950/40 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-400/60 text-sm">
+                    <option value="date">Por fecha</option>
+                    <option value="votes">Por votos (desc)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mt-3">
+                <div class="text-xs text-slate-400 mb-2">
+                  Total de selecciones: <span id="statTotalSelections" class="font-semibold text-slate-200">0</span>
+                </div>
+
+                <div class="w-full overflow-x-auto nice-scroll">
+                  <svg id="votesChart" class="w-full min-w-[520px]" height="220" viewBox="0 0 900 220" role="img" aria-label="Gráfica de votos">
+                    <!-- Se genera por JS -->
+                  </svg>
+                </div>
+
+                <div class="text-xs text-slate-400 mt-2">
+                  Pasa el ratón por una barra para ver el detalle.
+                </div>
+              </div>
+            </div>
+
+            <!-- Recuento -->
+            <div class="space-y-3">
+              <div id="resultsList" class="space-y-2"></div>
+
+              <div class="pt-3 border-t border-slate-700/50">
+                <h3 class="font-semibold">👥 Detalle (quién votó qué)</h3>
+                <div id="detailList" class="mt-2 space-y-2 text-sm text-slate-200"></div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Firebase + App (módulos ES) -->
+  <script type="module">
+    /*************************************************************
+     * 1) Firebase SDK imports (CDN)
+     *************************************************************/
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc,
+      onSnapshot, serverTimestamp, getDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    /*************************************************************
+     * 2) PEGA AQUÍ TU firebaseConfig (desde Firebase Console)
+     *************************************************************/
+    const firebaseConfig = {
+      // <-- PEGA AQUÍ TU firebaseConfig
+      // apiKey: "...",
+      // authDomain: "...",
+      // projectId: "...",
+      // storageBucket: "...",
+      // messagingSenderId: "...",
+      // appId: "..."
+    };
+
+    /*************************************************************
+     * 3) Poll ID (se comparte en el enlace ?poll=xxxx)
+     *    Puedes poner uno fijo (ej. "comida-2026") o dejar que venga del link.
+     *************************************************************/
+    const DEFAULT_POLL_ID = "comida-2026";
+    const url = new URL(window.location.href);
+    const POLL_ID = (url.searchParams.get("poll") || DEFAULT_POLL_ID).trim();
+
+    /*************************************************************
+     * Init Firebase
+     *************************************************************/
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    /*************************************************************
+     * Helpers: fechas (jueves/viernes) desde hoy → 31 agosto (año actual)
+     *************************************************************/
+    function buildDateRange() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const end = new Date(now.getFullYear(), 7, 31); // agosto = 7
+      return { start, end };
+    }
+
+    function isoFromDate(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth()+1).padStart(2,"0");
+      const d = String(dt.getDate()).padStart(2,"0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function dateFromIso(iso) {
+      const [y,m,d] = iso.split("-").map(Number);
+      return new Date(y, m-1, d);
+    }
+
+    const { start: RANGE_START, end: RANGE_END } = buildDateRange();
+
+    function buildActiveOptions() {
+      const options = [];
+      const cursor = new Date(RANGE_START);
+      while (cursor <= RANGE_END) {
+        const day = cursor.getDay(); // 4 jue, 5 vie
+        if (day === 4 || day === 5) options.push(isoFromDate(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+      }
+      return options;
+    }
+
+    const DATE_OPTIONS = buildActiveOptions();
+    const ACTIVE_SET = new Set(DATE_OPTIONS);
+
+    const fmtLong = new Intl.DateTimeFormat("es-ES", { weekday:"long", day:"2-digit", month:"long", year:"numeric" });
+    function prettyDate(iso) {
+      const s = fmtLong.format(dateFromIso(iso));
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+    const fmtMonth = new Intl.DateTimeFormat("es-ES", { month:"long", year:"numeric" });
+
+    /*************************************************************
+     * DOM refs
+     *************************************************************/
+    const elCalendarWrap = document.getElementById("calendarWrap");
+    const elResultsList = document.getElementById("resultsList");
+    const elDetailList = document.getElementById("detailList");
+    const elName = document.getElementById("nameInput");
+    const elSelectedCount = document.getElementById("selectedCount");
+    const elToast = document.getElementById("toast");
+
+    const elStatVoters = document.getElementById("statVoters");
+    const elStatOptions = document.getElementById("statOptions");
+    const elStatUpdated = document.getElementById("statUpdated");
+    const elStatTotalSelections = document.getElementById("statTotalSelections");
+    const elStatPoll = document.getElementById("statPoll");
+
+    const elSort = document.getElementById("sortSelect");
+    const elChart = document.getElementById("votesChart");
+
+    const btnShare = document.getElementById("btnShare");
+    const btnExport = document.getElementById("btnExport");
+    const btnResetMine = document.getElementById("btnResetMine");
+    const btnSubmit = document.getElementById("btnSubmit");
+    const btnSelectAll = document.getElementById("btnSelectAll");
+    const btnClear = document.getElementById("btnClear");
+
+    /*************************************************************
+     * UI state
+     *************************************************************/
+    let selectedSet = new Set();
+    let liveVotes = {}; // cache de votos recibidos del snapshot
+    let myVoterDocId = null;
+
+    function refreshSelectedCount() {
+      elSelectedCount.textContent = String(selectedSet.size);
+    }
+
+    function setSelection(isos) {
+      selectedSet = new Set(isos || []);
+      elCalendarWrap.querySelectorAll("[data-iso]").forEach(btn => {
+        const iso = btn.getAttribute("data-iso");
+        const on = selectedSet.has(iso);
+
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.classList.toggle("ring-2", on);
+        btn.classList.toggle("ring-indigo-300/70", on);
+        btn.classList.toggle("bg-indigo-500/20", on);
+        btn.classList.toggle("border-indigo-300/40", on);
+        btn.classList.toggle("text-indigo-50", on);
+      });
+      refreshSelectedCount();
+    }
+
+    function getSelection() {
+      return Array.from(selectedSet);
+    }
+
+    function toast(msg, type = "info") {
+      elToast.classList.remove("hidden");
+      const base = "rounded-2xl px-4 py-3 border text-sm";
+      const styles = {
+        info: "border-slate-700 bg-slate-900/60 text-slate-100",
+        ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-100",
+        warn: "border-amber-500/40 bg-amber-500/10 text-amber-100",
+        err: "border-rose-500/40 bg-rose-500/10 text-rose-100",
+      };
+      elToast.className = base + " " + (styles[type] || styles.info);
+      elToast.textContent = msg;
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => elToast.classList.add("hidden"), 3200);
+    }
+
+    function normalizeName(s) {
+      return (s || "").trim().replace(/\s+/g, " ");
+    }
+
+    // Hash simple (FNV-1a) para docId estable y evitar colisiones
+    function fnv1a(str) {
+      let h = 2166136261;
+      for (let i=0;i<str.length;i++){
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    function voterDocIdFromName(name) {
+      const n = normalizeName(name).toLowerCase();
+      const slug = n
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // quita acentos
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "")
+        .slice(0, 50);
+      return `${slug || "votante"}-${fnv1a(n).slice(0,8)}`;
+    }
+
+    /*************************************************************
+     * Calendar rendering (L M X J V S D)
+     *************************************************************/
+    const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
+    function mondayStartIndex(jsDay) { return (jsDay + 6) % 7; }
+
+    function renderCalendar() {
+      elCalendarWrap.innerHTML = "";
+
+      const startMonth = new Date(RANGE_START.getFullYear(), RANGE_START.getMonth(), 1);
+      const endMonth = new Date(RANGE_END.getFullYear(), RANGE_END.getMonth(), 1);
+
+      const container = document.createDocumentFragment();
+
+      for (let m = new Date(startMonth); m <= endMonth; m.setMonth(m.getMonth()+1)) {
+        const monthStart = new Date(m.getFullYear(), m.getMonth(), 1);
+        const monthEnd = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+
+        const monthBlock = document.createElement("div");
+        monthBlock.className = "mb-6";
+
+        const monthTitle = document.createElement("div");
+        monthTitle.className = "flex items-center justify-between mb-3";
+        monthTitle.innerHTML = `
+          <div class="text-base md:text-lg font-semibold">
+            📅 ${fmtMonth.format(monthStart).replace(/^./, c => c.toUpperCase())}
+          </div>
+          <div class="text-xs text-slate-400">Jueves/Viernes activados</div>
+        `;
+        monthBlock.appendChild(monthTitle);
+
+        const grid = document.createElement("div");
+        grid.className = "grid grid-cols-7 gap-2";
+
+        for (const wd of WEEKDAYS) {
+          const h = document.createElement("div");
+          h.className = "text-center text-xs text-slate-400 font-semibold";
+          h.textContent = wd;
+          grid.appendChild(h);
+        }
+
+        const lead = mondayStartIndex(monthStart.getDay());
+        for (let i=0;i<lead;i++){
+          const blank = document.createElement("div");
+          blank.className = "h-12 md:h-14";
+          grid.appendChild(blank);
+        }
+
+        for (let d=1; d<=monthEnd.getDate(); d++){
+          const dt = new Date(monthStart.getFullYear(), monthStart.getMonth(), d);
+          const iso = isoFromDate(dt);
+
+          const inRange = dt >= RANGE_START && dt <= RANGE_END;
+          const isActive = inRange && ACTIVE_SET.has(iso);
+
+          if (inRange) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.setAttribute("data-iso", iso);
+
+            const base = "h-12 md:h-14 rounded-2xl border text-left px-3 py-2 transition relative overflow-hidden focus:outline-none focus:ring-2 focus:ring-indigo-400/60";
+            const disabled = "bg-slate-900/20 border-slate-800/60 text-slate-500 cursor-not-allowed";
+            const active = "bg-slate-950/30 border-slate-700/60 hover:bg-slate-900/40 text-slate-100";
+
+            btn.className = base + " " + (isActive ? active : disabled);
+            btn.disabled = !isActive;
+
+            const dayOfWeek = dt.getDay();
+            const tag = isActive ? (dayOfWeek === 4 ? "J" : "V") : "";
+
+            btn.innerHTML = `
+              <div class="text-sm font-semibold leading-none">${d}</div>
+              <div class="text-[10px] text-slate-400 mt-1">${tag ? "Disponible" : "—"}</div>
+              ${tag ? `
+                <div class="absolute top-2 right-2 text-[10px] px-2 py-0.5 rounded-full
+                            bg-indigo-500/10 border border-indigo-300/20 text-indigo-100">${tag}</div>` : ""}
+              <div class="absolute inset-0 pointer-events-none opacity-0 hover:opacity-100 transition">
+                <div class="absolute -top-6 -right-6 w-16 h-16 rounded-full bg-indigo-500/10"></div>
+              </div>
+            `;
+
+            btn.setAttribute("aria-pressed", "false");
+            btn.addEventListener("click", () => {
+              const iso = btn.getAttribute("data-iso");
+              if (!iso) return;
+              if (selectedSet.has(iso)) selectedSet.delete(iso);
+              else selectedSet.add(iso);
+              setSelection(getSelection());
+            });
+
+            grid.appendChild(btn);
+          } else {
+            const out = document.createElement("div");
+            out.className = "h-12 md:h-14 rounded-2xl border border-transparent";
+            grid.appendChild(out);
+          }
+        }
+
+        monthBlock.appendChild(grid);
+        container.appendChild(monthBlock);
+      }
+
+      elCalendarWrap.appendChild(container);
+      setSelection(getSelection());
+    }
+
+    /*************************************************************
+     * Firestore paths
+     *************************************************************/
+    function votesCollectionRef() {
+      return collection(db, "polls", POLL_ID, "votes");
+    }
+    function voteDocRef(voterId) {
+      return doc(db, "polls", POLL_ID, "votes", voterId);
+    }
+
+    /*************************************************************
+     * Voting logic (Firestore)
+     *************************************************************/
+    async function loadUserSelectionIfExists() {
+      const name = normalizeName(elName.value);
+      if (!name) return;
+
+      const voterId = voterDocIdFromName(name);
+      myVoterDocId = voterId;
+
+      try {
+        const snap = await getDoc(voteDocRef(voterId));
+        if (snap.exists()) {
+          const data = snap.data();
+          if (Array.isArray(data?.selections)) {
+            setSelection(data.selections);
+            toast("ℹ️ Cargada tu selección anterior (puedes modificarla).", "info");
+          }
+        }
+      } catch (e) {
+        toast("⚠️ No se pudo cargar tu voto anterior. Revisa la configuración de Firebase.", "warn");
+        console.error(e);
+      }
+    }
+
+    async function submitVote() {
+      const name = normalizeName(elName.value);
+      const selected = getSelection().sort();
+
+      if (!name) { toast("Escribe tu nombre para votar.", "warn"); elName.focus(); return; }
+      if (selected.length === 0) { toast("Selecciona al menos un jueves o viernes.", "warn"); return; }
+
+      const voterId = voterDocIdFromName(name);
+      myVoterDocId = voterId;
+
+      try {
+        await setDoc(voteDocRef(voterId), {
+          nameDisplay: name,
+          selections: selected,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        toast("✅ Voto enviado/actualizado (compartido).", "ok");
+      } catch (e) {
+        toast("❌ Error guardando el voto. ¿Pegaste bien firebaseConfig y publicaste en HTTPS?", "err");
+        console.error(e);
+      }
+    }
+
+    async function deleteMyVote() {
+      const name = normalizeName(elName.value);
+      if (!name) { toast("Escribe tu nombre para poder borrar tu voto.", "warn"); return; }
+
+      const voterId = voterDocIdFromName(name);
+      myVoterDocId = voterId;
+
+      if (!confirm("¿Seguro que quieres borrar tu voto?")) return;
+
+      try {
+        await deleteDoc(voteDocRef(voterId));
+        setSelection([]);
+        toast("🧹 Tu voto se ha borrado.", "info");
+      } catch (e) {
+        toast("❌ No se pudo borrar tu voto.", "err");
+        console.error(e);
+      }
+    }
+
+    /*************************************************************
+     * Live results (Firestore onSnapshot)
+     *************************************************************/
+    function computeCounts(votesObj) {
+      const counts = {};
+      for (const iso of DATE_OPTIONS) counts[iso] = 0;
+
+      let totalSelections = 0;
+      for (const data of Object.values(votesObj)) {
+        const sels = (data && data.selections) ? data.selections : [];
+        for (const iso of sels) {
+          if (counts[iso] !== undefined) {
+            counts[iso]++;
+            totalSelections++;
+          }
+        }
+      }
+      return { counts, totalSelections };
+    }
+
+    function updateStats(votesObj) {
+      elStatVoters.textContent = String(Object.keys(votesObj).length);
+      elStatOptions.textContent = String(DATE_OPTIONS.length);
+      elStatPoll.textContent = POLL_ID;
+
+      const t = new Intl.DateTimeFormat("es-ES", { hour:"2-digit", minute:"2-digit", second:"2-digit" }).format(Date.now());
+      elStatUpdated.textContent = t;
+    }
+
+    function sortedItems(counts) {
+      let items = DATE_OPTIONS.map(iso => ({ iso, label: prettyDate(iso), votes: counts[iso] || 0 }));
+      if (elSort.value === "votes") items.sort((a,b) => b.votes - a.votes || a.iso.localeCompare(b.iso));
+      else items.sort((a,b) => a.iso.localeCompare(b.iso));
+      return items;
+    }
+
+    function renderChart(items) {
+      const W = 900, H = 220;
+      const padding = { l: 40, r: 20, t: 20, b: 60 };
+      const chartW = W - padding.l - padding.r;
+      const chartH = H - padding.t - padding.b;
+
+      const maxVotes = Math.max(1, ...items.map(x => x.votes));
+      const shown = Math.min(18, items.length);
+      const shownItems = items.slice(0, shown);
+
+      const gap = 8;
+      const barW = (chartW - gap * (shown - 1)) / shown;
+
+      let svg = `
+        <defs>
+          <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(129,140,248,.95)" />
+            <stop offset="1" stop-color="rgba(99,102,241,.55)" />
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="transparent"></rect>
+        <line x1="${padding.l}" y1="${padding.t + chartH}" x2="${padding.l + chartW}" y2="${padding.t + chartH}"
+              stroke="rgba(148,163,184,.35)" stroke-width="1" />
+      `;
+
+      for (let i=1;i<=3;i++){
+        const y = padding.t + chartH - (chartH * i / 3);
+        svg += `<line x1="${padding.l}" y1="${y}" x2="${padding.l + chartW}" y2="${y}"
+                      stroke="rgba(148,163,184,.18)" stroke-width="1" />`;
+        const v = Math.round(maxVotes * i / 3);
+        svg += `<text x="${padding.l - 10}" y="${y + 4}" text-anchor="end"
+                      fill="rgba(148,163,184,.7)" font-size="10">${v}</text>`;
+      }
+
+      shownItems.forEach((it, idx) => {
+        const x = padding.l + idx * (barW + gap);
+        const h = (it.votes / maxVotes) * chartH;
+        const y = padding.t + (chartH - h);
+        const label = it.iso.slice(5);
+        const tooltip = `${it.label} — ${it.votes} voto(s)`;
+        const alpha = it.votes === 0 ? 0.35 : 0.95;
+
+        svg += `
+          <g>
+            <rect x="${x}" y="${y}" width="${barW}" height="${h}"
+                  rx="10" fill="url(#barGrad)" opacity="${alpha}">
+              <title>${tooltip}</title>
+            </rect>
+            <text x="${x + barW/2}" y="${padding.t + chartH + 18}" text-anchor="middle"
+                  fill="rgba(226,232,240,.85)" font-size="10">${label}</text>
+            <text x="${x + barW/2}" y="${Math.max(padding.t + 12, y - 6)}" text-anchor="middle"
+                  fill="rgba(226,232,240,.9)" font-size="11" font-weight="700">${it.votes}</text>
+          </g>
+        `;
+      });
+
+      if (items.length > shown) {
+        svg += `<text x="${padding.l}" y="${H - 12}" fill="rgba(148,163,184,.75)" font-size="11">
+          Mostrando ${shown} barras (cambia el orden para ver las más votadas).
+        </text>`;
+      }
+
+      elChart.innerHTML = svg;
+    }
+
+    function renderResults() {
+      updateStats(liveVotes);
+
+      const { counts, totalSelections } = computeCounts(liveVotes);
+      elStatTotalSelections.textContent = String(totalSelections);
+
+      const items = sortedItems(counts);
+      renderChart(items);
+
+      // Recuento
+      const maxVotes = Math.max(1, ...items.map(x => x.votes));
+
+      elResultsList.innerHTML = "";
+      const frag = document.createDocumentFragment();
+
+      for (const it of items) {
+        const pct = Math.round((it.votes / maxVotes) * 100);
+        const row = document.createElement("div");
+        row.className = "rounded-2xl border border-slate-700/60 bg-slate-950/30 p-4";
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-semibold truncate">${it.label}</div>
+              <div class="text-xs text-slate-400">${it.iso}</div>
+            </div>
+            <div class="shrink-0 text-right">
+              <div class="text-2xl font-bold">${it.votes}</div>
+              <div class="text-xs text-slate-400">votos</div>
+            </div>
+          </div>
+          <div class="mt-3 h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-2 rounded-full bg-indigo-400" style="width:${pct}%;"></div>
+          </div>
+        `;
+        frag.appendChild(row);
+      }
+      elResultsList.appendChild(frag);
+
+      // Detalle
+      const entries = Object.entries(liveVotes)
+        .map(([id, v]) => ({ id, ...v }))
+        .sort((a,b) => (a.nameDisplay || "").localeCompare((b.nameDisplay || ""), "es"));
+
+      elDetailList.innerHTML = "";
+      if (entries.length === 0) {
+        elDetailList.innerHTML = `<div class="text-slate-400">Aún no hay votos. Sé el primero 🙂</div>`;
+       
